@@ -35,7 +35,7 @@ function Row({
   );
   return (
     <li className={t.booked ? 'transaction' : 'transaction pending'}>
-      {t.booked && t.amount < 0 && t.id && t.accountKey && !t.idIsFallback ? (
+      {t.booked && t.amount < 0 && t.id && t.accountKey && !t.idIsTemporary ? (
         <Link to={chargeRoute({ accountKey: t.accountKey, transactionId: t.id }, receipt)}>
           {content}
         </Link>

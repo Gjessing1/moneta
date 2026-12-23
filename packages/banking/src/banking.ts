@@ -34,8 +34,8 @@ export interface SavingsDetails {
 export interface Transaction {
   id: string;
   accountKey: string;
-  // The fallback ID is useful for displaying rows but can identify multiple charges.
-  idIsFallback?: true;
+  // This ID only tells rows apart in one response; it can't be used to find the charge again.
+  idIsTemporary?: true;
   // Calendar date in Norway (YYYY-MM-DD). The bank sends epoch milliseconds at local
   // midnight, which would show as the previous day if rendered in UTC.
   date: string;
@@ -266,27 +266,50 @@ function bestBankCategory(value: unknown): BankCategory | null {
   return best;
 }
 
+// The bank encrypts `id` afresh in every response, so it never finds the same transaction again
+// (seen live 2026-12-23: no overlap between two fetches). Despite its name, `nonUniqueId` stays
+// the same and, within one account, is unique for every booked charge. The few rows that share
+// one keep the bank's temporary ID.
+function sharedStableIds(records: Fields[]): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const fields of records) {
+    const key = stableIdKey(fields);
+    if (seen.has(key)) {
+      shared.add(key);
+    }
+    seen.add(key);
+  }
+  return shared;
+}
+
+function stableIdKey(fields: Fields): string {
+  return JSON.stringify([text(fields, 'accountKey'), text(fields, 'nonUniqueId')]);
+}
+
+function transactionFields(record: Fields): Fields {
+  return 'transaction' in record ? fieldsOf(record.transaction) : record;
+}
+
 // Takes both /transactions and /transactions/classified. The classified list wraps each
 // transaction as { transaction, categories, subscription, recurring }, with the same
 // fields inside (MCC included), in the same order.
 export function parseTransactions(body: unknown): Transaction[] {
   const transactions: Transaction[] = [];
-  for (const item of listOf(body, 'transactions')) {
-    const record = fieldsOf(item);
-    let fields = record;
-    let bankCategory: BankCategory | null = null;
-    if ('transaction' in record) {
-      fields = fieldsOf(record.transaction);
-      bankCategory = bestBankCategory(record.categories);
-    }
+  const records = listOf(body, 'transactions').map(fieldsOf);
+  const shared = sharedStableIds(records.map(transactionFields));
+  for (const record of records) {
+    const fields = transactionFields(record);
+    const bankCategory = 'transaction' in record ? bestBankCategory(record.categories) : null;
     const date = fields.date;
     if (typeof date !== 'number') {
       continue;
     }
-    const id = text(fields, 'id');
+    const stableId = text(fields, 'nonUniqueId');
+    const idIsStable = stableId !== '' && !shared.has(stableIdKey(fields));
     transactions.push({
-      id: id || text(fields, 'nonUniqueId'),
-      ...(id === '' && { idIsFallback: true }),
+      id: idIsStable ? stableId : text(fields, 'id') || stableId,
+      ...(!idIsStable && { idIsTemporary: true }),
       accountKey: text(fields, 'accountKey'),
       date: bankDate(date),
       description: text(fields, 'cleanedDescription') || text(fields, 'description'),

@@ -8,7 +8,7 @@ import { Link } from '../router';
 import { ReceiptPicker } from './ReceiptPicker';
 import { accountRoute } from './route';
 import { useReceiptLinks } from './useReceiptLinks';
-import { useTransactions } from './useTransactions';
+import { findCachedTransaction, useTransactions } from './useTransactions';
 
 function chargeFrom(transaction: Transaction): Charge | null {
   const charge: Charge = {
@@ -19,7 +19,7 @@ function chargeFrom(transaction: Transaction): Charge | null {
     amountMinor: Math.round(transaction.amount * 100),
     currency: transaction.currency,
   };
-  return transaction.booked && !transaction.idIsFallback && isCharge(charge) ? charge : null;
+  return transaction.booked && !transaction.idIsTemporary && isCharge(charge) ? charge : null;
 }
 
 export function ChargeScreen({
@@ -65,9 +65,10 @@ export function ChargeScreen({
     [receipt],
   );
 
-  const transaction = transactions?.find(
-    (entry) => entry.accountKey === accountKey && entry.id === transactionId && !entry.idIsFallback,
-  );
+  function isThisCharge(entry: Transaction): boolean {
+    return entry.accountKey === accountKey && entry.id === transactionId && !entry.idIsTemporary;
+  }
+  const transaction = transactions?.find(isThisCharge) ?? findCachedTransaction(isThisCharge);
   const charge = (transaction && chargeFrom(transaction)) || links[0]?.charge;
   if (!charge) {
     return (

@@ -57,7 +57,7 @@ export function SearchView({ filter, receipt, overview, reloadToken, onFilterCha
       const matches = filterTransactions(all, filter, today);
       return receipt
         ? matches.filter(
-            (entry) => entry.booked && entry.amount < 0 && entry.id && !entry.idIsFallback,
+            (entry) => entry.booked && entry.amount < 0 && entry.id && !entry.idIsTemporary,
           )
         : matches;
     },

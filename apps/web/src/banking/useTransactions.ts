@@ -6,6 +6,18 @@ import { getJson } from './api';
 // once while the fresh copy loads behind it. Keyed by the API path.
 const cache = new Map<string, Transaction[]>();
 
+// From any list already loaded in this tab. The bank refuses rapid refetches (HTTP 429), and a
+// charge tapped in search shouldn't fail to open because its own account can't be fetched.
+export function findCachedTransaction(
+  matches: (transaction: Transaction) => boolean,
+): Transaction | undefined {
+  for (const transactions of cache.values()) {
+    const found = transactions.find(matches);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 interface State {
   transactions: Transaction[] | null;
   loading: boolean;

@@ -163,7 +163,8 @@ describe('parseTransactions', () => {
     const transactions = parseTransactions({
       transactions: [
         {
-          id: 't1',
+          id: 'encrypted-1',
+          nonUniqueId: 't1',
           accountKey: 'k1',
           date: Date.parse('2026-11-17T23:00:00Z'),
           description: 'VISA 1234 REMA 1000 OSLO',
@@ -200,6 +201,39 @@ describe('parseTransactions', () => {
       },
       expect.objectContaining({ id: 't0', date: '2026-11-17', category: 'Groceries' }),
       expect.objectContaining({ id: 't2', description: 'Lønn', booked: true }),
+    ]);
+  });
+});
+
+describe('transaction IDs', () => {
+  const charge = { accountKey: 'k1', date: 0, amount: -10, bookingStatus: 'BOOKED' };
+
+  it('stay the same when the bank encrypts its own ID anew in the next response', () => {
+    const first = parseTransactions({
+      transactions: [{ ...charge, id: 'encrypted-1', nonUniqueId: 'n1' }],
+    });
+    const second = parseTransactions({
+      transactions: [{ transaction: { ...charge, id: 'encrypted-2', nonUniqueId: 'n1' } }],
+    });
+    expect(first[0]?.id).toBe('n1');
+    expect(first[0]?.idIsTemporary).toBeUndefined();
+    expect(second[0]?.id).toBe(first[0]?.id);
+  });
+
+  it('are marked temporary when the stable one is missing or shared within the account', () => {
+    const parsed = parseTransactions({
+      transactions: [
+        { ...charge, id: 'a', nonUniqueId: 'same' },
+        { ...charge, id: 'b', nonUniqueId: 'same' },
+        { ...charge, id: 'c' },
+        { ...charge, id: 'd', nonUniqueId: 'same', accountKey: 'k2' },
+      ],
+    });
+    expect(parsed.map((t) => [t.id, t.idIsTemporary ?? false])).toEqual([
+      ['a', true],
+      ['b', true],
+      ['c', true],
+      ['same', false],
     ]);
   });
 });
