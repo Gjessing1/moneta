@@ -16,7 +16,7 @@ In another terminal, with the Playwright image and a matching `playwright` insta
 
 ```sh
 docker run --rm --network host -v "$PWD":/work \
-  -v /home/gjessing/projects/atlas/node_modules:/work/node_modules:ro -w /work \
+  -v "$HOME/projects/apps/atlas/node_modules":/work/node_modules:ro -w /work \
   mcr.microsoft.com/playwright:v1.61.1-noble node apps/web/e2e/capture.mjs
 ```
 
@@ -31,3 +31,7 @@ and Delete now through Settings › Recently deleted.
 `MONETA_DATA_DIR="$moneta_verify_dir" node apps/web/e2e/browse-seed.mjs`, and start the backend with
 that same directory and `PORT=3051`. Then use the Playwright command above with
 `browse.mjs`. The seeded database is temporary and must not be a live archive.
+
+`update.mjs` checks the APK download link and the reload prompt for a changed web deployment. Build
+with `VITE_MONETA_GIT_SHA=moneta-harness-a npm run build`, then set `GIT_SHA=moneta-harness-a` when
+starting the temporary backend. Use the Playwright command above with `update.mjs`.

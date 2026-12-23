@@ -35,12 +35,27 @@ public class MonetaNativePlugin extends Plugin {
     // Static: a recreated activity gets a new plugin while the old one's download still runs.
     private static final AtomicBoolean updating = new AtomicBoolean(false);
     private AppUpdater updater;
+    private CaptureInbox captureInbox;
 
     @Override
     public void load() {
         String serverUrl = MonetaPreferences.getServerUrl(getContext());
         if (serverUrl != null) navigation = new MonetaNavigation(serverUrl);
         updater = new AppUpdater(getContext());
+        captureInbox = new CaptureInbox(getContext());
+    }
+
+    @PluginMethod
+    public void pendingCapture(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("batch", captureInbox.next());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void acknowledgeCapture(PluginCall call) {
+        captureInbox.acknowledge(call.getString("id"));
+        call.resolve();
     }
 
     @PluginMethod

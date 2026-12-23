@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="capture_receipt"
+        android:enabled="true"
+        android:icon="@drawable/moneta_icon"
+        android:shortcutShortLabel="@string/capture_receipt">
+        <intent
+            android:action="io.gjessing.moneta.CAPTURE_RECEIPT"
+            android:targetPackage="io.gjessing.moneta"
+            android:targetClass="io.gjessing.moneta.MainActivity" />
+    </shortcut>
+</shortcuts>

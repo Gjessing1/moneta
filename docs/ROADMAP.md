@@ -37,16 +37,6 @@ on both surfaces from the start. See [ANDROID.md](ANDROID.md).
       passkey) login in the APK and check the session survives an app restart.
 - [ ] Caddy: exempt the PWA assets and `/api/app/{version,download}` from SSO (A11). This edits
       shared host infrastructure, so ask first, then reload Caddy.
-- [~] App updates: the APK finds, verifies and installs newer releases itself, from a banner or
-      Settings › Android app. Left: show the installed APK version in Settings; the web app notices
-      a newer deploy (`/api/health` gitSha) and offers a reload; in a normal browser Settings links
-      to the APK download instead.
-- [ ] Share target: "Share → Moneta" for PDFs and images from any app (one or many files) lands in
-      the capture flow, pre-filled with the file name. Native code only hands over bytes (A11).
-- [ ] Launcher shortcut: long-press the icon → "Capture receipt", which opens straight into the
-      camera.
-- [ ] Android e2e harness in `apps/android/e2e/` on the `atlas_test` AVD: launch, log in, capture
-      (emulated camera), share a PDF in, and see both in the archive. Write its README first.
 
 ## 4. Find
 

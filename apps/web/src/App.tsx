@@ -3,10 +3,12 @@ import { sectionOf, type Route } from '@moneta/core/routes';
 import type { ThemePreference } from '@moneta/core/theme';
 import { ArchiveScreen } from './archive/ArchiveScreen';
 import { CaptureScreen } from './capture/CaptureScreen';
+import { useNativeCapture } from './capture/native-capture';
 import { DocumentScreen } from './document/DocumentScreen';
 import { AppUpdateBanner } from './frame/AppUpdateBanner';
 import { AppNav } from './frame/AppNav';
 import { EmptyState } from './frame/EmptyState';
+import { WebUpdateBanner } from './frame/WebUpdateBanner';
 import { Link, useRoute } from './router';
 import { SearchScreen } from './search/SearchScreen';
 import { SettingsScreen } from './settings/SettingsScreen';
@@ -14,11 +16,13 @@ import { RecentlyDeletedScreen } from './settings/RecentlyDeletedScreen';
 import { useThemePreference } from './theme';
 import { restoreDocument, describeError } from './api';
 import { archiveChanged } from './archive/useArchiveList';
+import type { NativeCaptureBatch } from './native';
 
 const BankingScreen = lazy(() => import('./banking/BankingScreen'));
 
 export function App() {
   const route = useRoute();
+  const capture = useNativeCapture();
   const [themePreference, setThemePreference] = useThemePreference();
   const [undo, setUndo] = useState<{ ids: string[]; label: string } | null>(null);
   const [undoError, setUndoError] = useState<string | null>(null);
@@ -74,8 +78,9 @@ export function App() {
     <div className={frameClass}>
       <AppNav section={sectionOf(route)} />
       <main className="frame__main">
+        <WebUpdateBanner />
         <AppUpdateBanner hidden={route.name === 'settings'} />
-        {renderScreen(route, themePreference, setThemePreference, deleted)}
+        {renderScreen(route, themePreference, setThemePreference, deleted, capture)}
       </main>
       {undo !== null && (
         <div className="undo-bar" role="status">
@@ -95,6 +100,7 @@ function renderScreen(
   themePreference: ThemePreference,
   setThemePreference: (preference: ThemePreference) => void,
   onDeleted: (ids: string[], label: string) => void,
+  capture: NativeCaptureBatch | null,
 ) {
   switch (route.name) {
     case 'archive':
@@ -110,7 +116,7 @@ function renderScreen(
     case 'search':
       return <SearchScreen query={route.query} />;
     case 'capture':
-      return <CaptureScreen />;
+      return <CaptureScreen nativeCapture={capture} />;
     case 'banking':
       return (
         <Suspense fallback={<p className="screen note">Loading banking…</p>}>

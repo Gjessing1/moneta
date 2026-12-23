@@ -28,14 +28,15 @@ final class MonetaNavigation {
         return authenticationOrigins.contains(origin(target));
     }
 
-    private static boolean sameOrigin(Uri left, Uri right) {
+    static boolean sameOrigin(Uri left, Uri right) {
         return left.getScheme() != null && left.getScheme().equalsIgnoreCase(right.getScheme()) &&
             left.getHost() != null && left.getHost().equalsIgnoreCase(right.getHost()) &&
             port(left) == port(right);
     }
 
     private static int port(Uri uri) {
-        return uri.getPort() >= 0 ? uri.getPort() : 443;
+        if (uri.getPort() >= 0) return uri.getPort();
+        return "http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443;
     }
 
     private static String origin(Uri uri) {

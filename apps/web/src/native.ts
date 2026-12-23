@@ -7,8 +7,17 @@ interface NativeFile {
   type: string;
 }
 
+export interface NativeCaptureBatch {
+  id: string;
+  source: 'camera' | 'share';
+  files: { name: string; type: string }[];
+  errors: string[];
+}
+
 interface MonetaNative extends UpdaterShell {
   getInfo(): Promise<{ versionCode: number; versionName: string }>;
+  pendingCapture(): Promise<{ batch?: NativeCaptureBatch }>;
+  acknowledgeCapture(options: { id: string }): Promise<void>;
   shareFiles(options: { files: NativeFile[] }): Promise<void>;
   openMaily(options: { url: string }): Promise<void>;
   setSystemBarsColor(options: { color: string }): Promise<void>;
@@ -32,6 +41,18 @@ export function hasNativeMethod(method: string): boolean {
 /** The shell's in-app installer, or null in a browser and on APKs that predate it. */
 export function nativeInstaller(): MonetaNative | null {
   return hasNativeMethod('getInfo') && hasNativeMethod('installUpdate') ? native : null;
+}
+
+export function installedAppInfo(): Promise<{ versionCode: number; versionName: string }> | null {
+  return hasNativeMethod('getInfo') ? native.getInfo() : null;
+}
+
+export async function pendingNativeCapture(): Promise<NativeCaptureBatch | null> {
+  return (await native.pendingCapture()).batch ?? null;
+}
+
+export async function acknowledgeNativeCapture(id: string): Promise<void> {
+  await native.acknowledgeCapture({ id });
 }
 
 export function isAndroidShell(): boolean {

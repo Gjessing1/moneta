@@ -1,8 +1,11 @@
 package io.gjessing.moneta;
 
 import android.app.DownloadManager;
+import android.content.ClipData;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -18,19 +21,25 @@ import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.view.ViewGroup;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.IntentCompat;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 
 public class MainActivity extends BridgeActivity {
     private static final Pattern UTF8_FILENAME = Pattern.compile("filename\\*=UTF-8''([^;]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern QUOTED_FILENAME = Pattern.compile("filename=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE);
     private boolean setupDialogVisible;
     private boolean connectionDialogVisible;
+    private CaptureInbox captureInbox;
+    private CaptureShortcut captureShortcut;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        captureInbox = new CaptureInbox(this);
         String serverUrl = MonetaPreferences.getServerUrl(this);
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         CapConfig.Builder builder = new CapConfig.Builder(this)
@@ -43,9 +52,10 @@ public class MainActivity extends BridgeActivity {
         config = builder.create();
         registerPlugin(MonetaNativePlugin.class);
         super.onCreate(savedInstanceState);
+        captureShortcut = new CaptureShortcut(this, captureInbox, this::notifyCaptureReady, savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new MonetaBackNavigation(this));
         if (bridge != null && serverUrl != null) {
-            bridge.setWebViewClient(new MonetaWebViewClient(bridge, this));
+            bridge.setWebViewClient(new MonetaWebViewClient(bridge, this, captureInbox, serverUrl));
             bridge.getWebView().setDownloadListener(this::download);
         } else if (bridge != null) {
             bridge.getWebView().post(() -> showServerSetup(false));
@@ -56,6 +66,56 @@ public class MainActivity extends BridgeActivity {
                 WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER
             );
         }
+        if (savedInstanceState == null) handleCaptureIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // BridgeActivity calls this with the initial Intent during super.onCreate().
+        // Handle that delivery once after the capture launchers have been registered.
+        if (captureShortcut != null) handleCaptureIntent(intent);
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        captureShortcut.save(state);
+    }
+
+    private void handleCaptureIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (CaptureShortcut.ACTION.equals(action)) {
+            captureShortcut.open();
+            return;
+        }
+        LinkedHashSet<Uri> uris = new LinkedHashSet<>();
+        if (Intent.ACTION_SEND.equals(action)) {
+            Uri uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri.class);
+            if (uri != null) uris.add(uri);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            ArrayList<?> streams = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri.class);
+            if (streams != null) for (Object stream : streams) {
+                if (stream instanceof Uri) uris.add((Uri) stream);
+            }
+        } else {
+            return;
+        }
+        ClipData clip = intent.getClipData();
+        if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) {
+            Uri uri = clip.getItemAt(i).getUri();
+            if (uri != null) uris.add(uri);
+        }
+        captureInbox.share(new ArrayList<>(uris), this::notifyCaptureReady);
+    }
+
+    private void notifyCaptureReady() {
+        runOnUiThread(() -> {
+            if (bridge != null && !isDestroyed()) {
+                bridge.getWebView().evaluateJavascript("window.dispatchEvent(new Event('moneta:capture-ready'))", null);
+            }
+        });
     }
 
     @Override

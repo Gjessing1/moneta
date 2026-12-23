@@ -15,12 +15,11 @@ COPY --parents packages/*/package.json apps/*/package.json backend/package.json 
 RUN --mount=type=cache,target=/root/.npm \
   npm ci --workspaces --include-workspace-root --no-audit --no-fund --prefer-offline
 COPY . .
-# build before typecheck: the web app type-checks against packages/core's dist.
-RUN npm run format:check && npm run lint && npm run build && npm run typecheck && npm test
-# GIT_SHA (CI build-arg; .git is dockerignored so it can't be derived here) is
-# reported by /api/health so a deploy can be verified.
+# The loaded web bundle and /api/health must name the same build, even if the
+# first health request happens just after a deploy.
 ARG GIT_SHA=
-ENV GIT_SHA=$GIT_SHA
+# build before typecheck: the web app type-checks against packages/core's dist.
+RUN npm run format:check && npm run lint && VITE_MONETA_GIT_SHA="$GIT_SHA" npm run build && npm run typecheck && npm test
 RUN npm prune --omit=dev --workspaces --include-workspace-root
 
 FROM node:24-bookworm-slim AS runtime

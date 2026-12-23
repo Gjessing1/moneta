@@ -1,4 +1,12 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import { parseAmount } from '@moneta/core/document-edit';
 import {
   uploadContentType,
@@ -7,7 +15,9 @@ import {
 } from '@moneta/core/document-upload';
 import { describeError, saveDocument, uploadDocumentFile } from '../api';
 import { CameraIcon, UploadIcon } from '../icons';
+import type { NativeCaptureBatch } from '../native';
 import { Link, navigate } from '../router';
+import { finishNativeCapture, readNativeCapture } from './native-capture';
 
 interface Draft {
   id: string;
@@ -29,7 +39,7 @@ function emptyDetails(): DraftDetails {
   return { merchant: '', purchasedItem: '', amount: '', issuedOn: '', notes: '' };
 }
 
-export function CaptureScreen() {
+export function CaptureScreen({ nativeCapture }: { nativeCapture: NativeCaptureBatch | null }) {
   const cameraInput = useRef<HTMLInputElement>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -38,6 +48,8 @@ export function CaptureScreen() {
   const [error, setError] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [progress, setProgress] = useState('');
+  const pendingBatch = useRef<NativeCaptureBatch | null>(null);
+  const receivedBatch = useRef<string | null>(null);
 
   const cameraDraft = drafts.find(function isCamera(draft) {
     return draft.source === 'camera';
@@ -116,6 +128,52 @@ export function CaptureScreen() {
       });
     }
   }
+
+  const addNativeFiles = useEffectEvent(function addNativeFiles(
+    { files, errors }: Awaited<ReturnType<typeof readNativeCapture>>,
+    source: NativeCaptureBatch['source'],
+  ) {
+    const supported: File[] = [];
+    for (const file of files) {
+      const issue = uploadFileError(file.name, file.type, file.size);
+      if (issue !== null) {
+        errors.push(issue);
+      } else {
+        supported.push(file);
+      }
+    }
+    addFiles(supported, source);
+    if (errors.length > 0) setError(errors.join(' '));
+  });
+
+  useEffect(
+    function receiveNativeFiles() {
+      pendingBatch.current = nativeCapture;
+      if (nativeCapture === null || saving) return;
+      const batch = nativeCapture;
+      const controller = new AbortController();
+
+      async function receive() {
+        try {
+          if (receivedBatch.current !== batch.id) {
+            const incoming = await readNativeCapture(batch, controller.signal);
+            if (controller.signal.aborted) return;
+            addNativeFiles(incoming, batch.source);
+            receivedBatch.current = batch.id;
+          }
+          await finishNativeCapture(batch.id);
+        } catch (err) {
+          if (!controller.signal.aborted) setError(describeError(err));
+        }
+      }
+
+      void receive();
+      return function cancel() {
+        controller.abort();
+      };
+    },
+    [nativeCapture, saving],
+  );
 
   function pickCamera(event: ChangeEvent<HTMLInputElement>) {
     if (event.target.files !== null) {
@@ -209,7 +267,9 @@ export function CaptureScreen() {
           });
         });
       }
-      if (completed === 1) {
+      const waitingForAnotherBatch =
+        pendingBatch.current !== null && pendingBatch.current.id !== receivedBatch.current;
+      if (completed === 1 && !waitingForAnotherBatch) {
         navigate({ name: 'document', id: lastId });
       } else {
         setSavedCount(completed);

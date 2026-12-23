@@ -12,4 +12,6 @@
     <string name="server_unavailable_message">Moneta could not load %1$s. Check the connection or choose a different server.</string>
     <string name="retry">Retry</string>
     <string name="change_server">Change server</string>
+    <string name="capture_receipt">Capture receipt</string>
+    <string name="capture_storage_error">Could not save the files in Moneta. Check available storage and try again.</string>
 </resources>
