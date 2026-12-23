@@ -4,25 +4,21 @@
 
 // The archive's ways of arranging documents. Recent is the timeline; the others
 // exist because a timeline can't find a purchase from two years ago.
+import { isCalendarDate, isCurrencyCode, isDocumentKind, isDocumentSource } from './document.js';
 import {
-  isCalendarDate,
-  isDocumentKind,
-  isDocumentSource,
-  type DocumentKind,
-  type DocumentSource,
-} from './document.js';
+  parseAmountMinorBound,
+  type DocumentFilters,
+  type SearchFilters,
+} from './document-list.js';
 
 export const ARCHIVE_VIEWS = ['recent', 'shops', 'tags', 'starred', 'bills'] as const;
 export type ArchiveView = (typeof ARCHIVE_VIEWS)[number];
 
-export interface RecentBrowse {
+export interface RecentBrowse extends DocumentFilters {
   sort?: 'oldest';
-  kind?: DocumentKind;
-  source?: DocumentSource;
-  shop?: string;
-  from?: string;
-  to?: string;
 }
+
+export type SearchRoute = { name: 'search'; query: string; filters?: SearchFilters };
 
 export const BANKING_PATH = '/banking';
 
@@ -35,7 +31,7 @@ export interface BankingRoute {
 export type Route =
   | BankingRoute
   | { name: 'archive'; view: ArchiveView; filter?: string; browse?: RecentBrowse }
-  | { name: 'search'; query: string }
+  | SearchRoute
   | { name: 'capture' }
   | { name: 'settings' }
   | { name: 'recentlyDeleted' }
@@ -64,19 +60,8 @@ export function parseRoute(pathname: string, search: string): Route {
   for (const view of ARCHIVE_VIEWS) {
     if (ARCHIVE_VIEW_PATHS[view] === path) {
       if (view === 'recent') {
-        const browse: RecentBrowse = {};
+        const browse: RecentBrowse = readDocumentFilters(search);
         if (readQueryParam(search, 'sort') === 'oldest') browse.sort = 'oldest';
-        const kind = readQueryParam(search, 'kind');
-        if (isDocumentKind(kind)) browse.kind = kind;
-        const source = readQueryParam(search, 'source');
-        if (isDocumentSource(source)) browse.source = source;
-        const shop = readQueryParam(search, 'shop').trim();
-        if (shop.length > 0 && shop.length <= 500) browse.shop = shop;
-        const from = readQueryParam(search, 'from');
-        if (isCalendarDate(from)) browse.from = from;
-        const to = readQueryParam(search, 'to');
-        if (isCalendarDate(to)) browse.to = to;
-        if (browse.from && browse.to && browse.from > browse.to) delete browse.from;
         if (Object.keys(browse).length > 0) return { name: 'archive', view, browse };
       }
       if (view === 'shops' || view === 'tags') {
@@ -87,7 +72,18 @@ export function parseRoute(pathname: string, search: string): Route {
     }
   }
   if (path === '/search') {
-    return { name: 'search', query: readQueryParam(search, 'q') };
+    const route: SearchRoute = { name: 'search', query: readQueryParam(search, 'q') };
+    const filters: SearchFilters = readDocumentFilters(search);
+    const min = parseAmountMinorBound(readQueryParam(search, 'minAmountMinor'));
+    const max = parseAmountMinorBound(readQueryParam(search, 'maxAmountMinor'));
+    if (min !== null && (max === null || min <= max)) filters.minAmountMinor = min;
+    if (max !== null) filters.maxAmountMinor = max;
+    const currency = readQueryParam(search, 'currency').toUpperCase();
+    if ((min !== null || max !== null) && isCurrencyCode(currency)) {
+      filters.currency = currency;
+    }
+    if (Object.keys(filters).length > 0) route.filters = filters;
+    return route;
   }
   if (path === BANKING_PATH || path.startsWith(BANKING_PATH + '/')) {
     return { name: 'banking', path, search };
@@ -128,11 +124,24 @@ export function routePath(route: Route): string {
         return `${ARCHIVE_VIEW_PATHS[route.view]}?${route.view === 'shops' ? 'shop' : 'tag'}=${encodeURIComponent(route.filter)}`;
       }
       return ARCHIVE_VIEW_PATHS[route.view];
-    case 'search':
-      if (route.query === '') {
-        return '/search';
+    case 'search': {
+      const params: string[] = [];
+      if (route.query !== '') params.push(`q=${encodeURIComponent(route.query)}`);
+      for (const key of [
+        'kind',
+        'source',
+        'shop',
+        'from',
+        'to',
+        'minAmountMinor',
+        'maxAmountMinor',
+        'currency',
+      ] as const) {
+        const value = route.filters?.[key];
+        if (value !== undefined) params.push(`${key}=${encodeURIComponent(value)}`);
       }
-      return `/search?q=${encodeURIComponent(route.query)}`;
+      return params.length > 0 ? `/search?${params.join('&')}` : '/search';
+    }
     case 'banking':
       return route.path + route.search;
     case 'capture':
@@ -148,6 +157,21 @@ export function routePath(route: Route): string {
     case 'notFound':
       return route.path;
   }
+}
+
+function readDocumentFilters(search: string): DocumentFilters {
+  const filters: DocumentFilters = {};
+  const kind = readQueryParam(search, 'kind');
+  if (isDocumentKind(kind)) filters.kind = kind;
+  const source = readQueryParam(search, 'source');
+  if (isDocumentSource(source)) filters.source = source;
+  const shop = readQueryParam(search, 'shop').trim();
+  if (shop.length > 0 && shop.length <= 500) filters.shop = shop;
+  const from = readQueryParam(search, 'from');
+  const to = readQueryParam(search, 'to');
+  if (isCalendarDate(to)) filters.to = to;
+  if (isCalendarDate(from) && (!filters.to || from <= filters.to)) filters.from = from;
+  return filters;
 }
 
 // Which navigation entry is highlighted. Search and a single document belong to

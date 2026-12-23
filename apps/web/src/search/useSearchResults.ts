@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ArchiveDocument } from '@moneta/core/document';
+import type { SearchFilters } from '@moneta/core/document-list';
 import { describeError, fetchDocumentPage } from '../api';
 
 interface SearchState {
-  query: string;
   items: ArchiveDocument[];
   nextCursor: string | null;
   loading: boolean;
@@ -11,38 +11,25 @@ interface SearchState {
   error: string | null;
 }
 
-export function useSearchResults(query: string) {
+// SearchResults remounts when its URL changes, so a pending page can only
+// update the results for the query and filters that requested it.
+export function useSearchResults(query: string, filters?: SearchFilters) {
   const [state, setState] = useState<SearchState>({
-    query: '',
     items: [],
     nextCursor: null,
-    loading: false,
+    loading: true,
     loadingMore: false,
     error: null,
   });
   const [attempt, setAttempt] = useState(0);
-  const text = query.trim();
-
   useEffect(
     function search() {
-      if (text === '') {
-        return;
-      }
       let cancelled = false;
-      setState({
-        query: text,
-        items: [],
-        nextCursor: null,
-        loading: true,
-        loadingMore: false,
-        error: null,
-      });
       const timer = window.setTimeout(function load() {
-        fetchDocumentPage(null, text)
+        fetchDocumentPage(null, query || null, filters)
           .then(function show(page) {
             if (!cancelled) {
               setState({
-                query: text,
                 items: page.items,
                 nextCursor: page.nextCursor,
                 loading: false,
@@ -54,7 +41,6 @@ export function useSearchResults(query: string) {
           .catch(function fail(err: unknown) {
             if (!cancelled) {
               setState({
-                query: text,
                 items: [],
                 nextCursor: null,
                 loading: false,
@@ -69,22 +55,22 @@ export function useSearchResults(query: string) {
         window.clearTimeout(timer);
       };
     },
-    [text, attempt],
+    [query, filters, attempt],
   );
 
   const loadMore = useCallback(
     function loadMore() {
-      if (text === '' || state.nextCursor === null || state.loadingMore) {
+      if (state.nextCursor === null || state.loadingMore) {
         return;
       }
       const cursor = state.nextCursor;
       setState(function mark(previous) {
         return { ...previous, loadingMore: true, error: null };
       });
-      fetchDocumentPage(cursor, text)
+      fetchDocumentPage(cursor, query || null, filters)
         .then(function append(page) {
           setState(function add(previous) {
-            if (previous.query !== text) {
+            if (previous.nextCursor !== cursor) {
               return previous;
             }
             return {
@@ -97,25 +83,23 @@ export function useSearchResults(query: string) {
         })
         .catch(function fail(err: unknown) {
           setState(function show(previous) {
-            return previous.query === text
+            return previous.nextCursor === cursor
               ? { ...previous, loadingMore: false, error: describeError(err) }
               : previous;
           });
         });
     },
-    [text, state.nextCursor, state.loadingMore],
+    [query, filters, state.nextCursor, state.loadingMore],
   );
 
   const retry = useCallback(function retry() {
+    setState(function mark(previous) {
+      return { ...previous, loading: true, error: null };
+    });
     setAttempt(function next(previous) {
       return previous + 1;
     });
   }, []);
 
-  return {
-    ...state,
-    loading: state.loading || (text !== '' && state.query !== text),
-    loadMore,
-    retry,
-  };
+  return { ...state, loadMore, retry };
 }

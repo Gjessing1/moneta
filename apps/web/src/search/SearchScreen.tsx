@@ -1,24 +1,28 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import type { SearchFilters } from '@moneta/core/document-list';
+import { routePath, type SearchRoute } from '@moneta/core/routes';
 import { RecentList } from '../archive/RecentList';
 import { EmptyState } from '../frame/EmptyState';
 import { ClearIcon, SearchIcon } from '../icons';
 import { Link, navigate } from '../router';
+import { SearchFilterChips } from './SearchFilterChips';
 import { useSearchResults } from './useSearchResults';
+import './search.css';
 
-export function SearchScreen({ query }: { query: string }) {
-  // Local state keeps typing smooth; the URL follows so a search can be
-  // reloaded, shared and reached with the back button.
-  const [text, setText] = useState(query);
-  const search = useSearchResults(text);
-
+export function SearchScreen({ route }: { route: SearchRoute }) {
+  const { query, filters } = route;
+  const trimmed = query.trim();
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    setText(event.target.value);
-    navigate({ name: 'search', query: event.target.value }, { replace: true });
+    navigate({ ...route, query: event.target.value }, { replace: true });
   }
 
   function handleClear() {
-    setText('');
-    navigate({ name: 'search', query: '' }, { replace: true });
+    navigate({ ...route, query: '' }, { replace: true });
+  }
+
+  function changeFilters(next: SearchFilters) {
+    const updated = { ...route, filters: next };
+    if (routePath(updated) !== routePath(route)) navigate(updated);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -29,22 +33,74 @@ export function SearchScreen({ query }: { query: string }) {
     }
   }
 
-  const trimmed = text.trim();
-  let results;
-  if (trimmed === '') {
-    results = (
-      <EmptyState title="Find anything you have filed">
-        Search shop names, what you bought, and notes.
-      </EmptyState>
-    );
-  } else if (search.loading) {
-    results = (
+  return (
+    <div className="screen screen--search">
+      <header className="screen-header">
+        <h1 className="screen-title">Search</h1>
+      </header>
+      <div className="search-dock search-dock--form">
+        <SearchFilterChips filters={filters ?? {}} onChange={changeFilters} />
+        <form role="search" className="search-form" onSubmit={handleSubmit}>
+          <label className="search-field">
+            <SearchIcon size={20} strokeWidth={1.9} />
+            <input
+              type="search"
+              className="search-field__input"
+              aria-label="Search the archive"
+              placeholder="Search"
+              maxLength={200}
+              enterKeyHint="search"
+              autoFocus={filters === undefined}
+              value={query}
+              onChange={handleChange}
+            />
+            {query !== '' && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Clear the search"
+                onClick={handleClear}
+              >
+                <ClearIcon size={18} strokeWidth={2} />
+              </button>
+            )}
+          </label>
+          <Link to={{ name: 'archive', view: 'recent' }} className="text-button">
+            Cancel
+          </Link>
+        </form>
+      </div>
+      {filters && (
+        <button
+          type="button"
+          className="text-button search-clear-filters"
+          onClick={() => changeFilters({})}
+        >
+          Clear filters
+        </button>
+      )}
+      {trimmed !== '' || filters ? (
+        <SearchResults key={routePath(route)} query={trimmed} filters={filters} />
+      ) : (
+        <EmptyState title="Find anything you have filed">
+          Search shop names, what you bought, and notes.
+        </EmptyState>
+      )}
+    </div>
+  );
+}
+
+function SearchResults({ query, filters }: { query: string; filters?: SearchFilters }) {
+  const search = useSearchResults(query, filters);
+  if (search.loading) {
+    return (
       <p className="note" role="status">
         Searching…
       </p>
     );
-  } else if (search.error !== null && search.items.length === 0) {
-    results = (
+  }
+  if (search.error !== null && search.items.length === 0) {
+    return (
       <EmptyState
         title="Search could not be loaded"
         action={
@@ -56,59 +112,23 @@ export function SearchScreen({ query }: { query: string }) {
         {search.error}
       </EmptyState>
     );
-  } else if (search.items.length > 0) {
-    results = (
-      <RecentList
-        docs={search.items}
-        hasMore={search.nextCursor !== null}
-        loadingMore={search.loadingMore}
-        moreError={search.error}
-        onLoadMore={search.loadMore}
-      />
-    );
-  } else {
-    results = (
+  }
+  if (search.items.length === 0) {
+    return (
       <EmptyState title="No matches">
-        Nothing in the archive matches “{trimmed}”. Try a shop name, what you bought, or a note.
+        {filters
+          ? 'Try changing or clearing a filter.'
+          : `Nothing in the archive matches “${query}”.`}
       </EmptyState>
     );
   }
-
   return (
-    <div className="screen screen--search">
-      <header className="screen-header">
-        <h1 className="screen-title">Search</h1>
-      </header>
-      {results}
-      <form role="search" className="search-dock search-dock--form" onSubmit={handleSubmit}>
-        <label className="search-field">
-          <SearchIcon size={20} strokeWidth={1.9} />
-          <input
-            type="search"
-            className="search-field__input"
-            aria-label="Search the archive"
-            placeholder="Search"
-            maxLength={200}
-            enterKeyHint="search"
-            autoFocus
-            value={text}
-            onChange={handleChange}
-          />
-          {text !== '' && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Clear the search"
-              onClick={handleClear}
-            >
-              <ClearIcon size={18} strokeWidth={2} />
-            </button>
-          )}
-        </label>
-        <Link to={{ name: 'archive', view: 'recent' }} className="text-button">
-          Cancel
-        </Link>
-      </form>
-    </div>
+    <RecentList
+      docs={search.items}
+      hasMore={search.nextCursor !== null}
+      loadingMore={search.loadingMore}
+      moreError={search.error}
+      onLoadMore={search.loadMore}
+    />
   );
 }

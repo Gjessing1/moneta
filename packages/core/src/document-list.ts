@@ -1,6 +1,7 @@
 // Listing the archive: the query GET /api/documents accepts, its order, and the
 // cursor that pages through it.
 import {
+  isCurrencyCode,
   isDocumentId,
   isDocumentKind,
   isDocumentSource,
@@ -10,6 +11,20 @@ import {
   type ParseResult,
   isCalendarDate,
 } from './document.js';
+
+export interface DocumentFilters {
+  kind?: DocumentKind;
+  source?: DocumentSource;
+  shop?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface SearchFilters extends DocumentFilters {
+  minAmountMinor?: number;
+  maxAmountMinor?: number;
+  currency?: string;
+}
 
 export interface DocumentListCursor {
   sortKey: string;
@@ -29,6 +44,9 @@ export interface DocumentListQuery {
   deleted: boolean;
   from: string | null;
   to: string | null;
+  minAmountMinor: number | null;
+  maxAmountMinor: number | null;
+  currency: string | null;
   sort: 'newest' | 'oldest';
   limit: number;
   after: DocumentListCursor | null;
@@ -71,6 +89,12 @@ export function decodeListCursor(cursor: string): DocumentListCursor | null {
   return { sortKey, id };
 }
 
+export function parseAmountMinorBound(value: string): number | null {
+  if (!/^-?\d+$/.test(value)) return null;
+  const amount = Number(value);
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
 export function parseDocumentListQuery(
   params: Record<string, unknown>,
 ): ParseResult<DocumentListQuery> {
@@ -85,6 +109,9 @@ export function parseDocumentListQuery(
     deleted: false,
     from: null,
     to: null,
+    minAmountMinor: null,
+    maxAmountMinor: null,
+    currency: null,
     sort: 'newest',
     limit: DEFAULT_PAGE_SIZE,
     after: null,
@@ -130,6 +157,18 @@ export function parseDocumentListQuery(
         return { ok: false, error: `${key} must be a calendar date as YYYY-MM-DD` };
       }
       query[key] = value;
+    } else if (key === 'minAmountMinor' || key === 'maxAmountMinor') {
+      const amount = parseAmountMinorBound(value);
+      if (amount === null) {
+        return { ok: false, error: `${key} must be a whole number of minor units` };
+      }
+      query[key] = amount;
+    } else if (key === 'currency') {
+      const currency = value.toUpperCase();
+      if (!isCurrencyCode(currency)) {
+        return { ok: false, error: 'currency must be a currency code such as NOK' };
+      }
+      query.currency = currency;
     } else if (key === 'sort') {
       if (value !== 'newest' && value !== 'oldest') {
         return { ok: false, error: 'sort must be newest or oldest' };
@@ -153,6 +192,16 @@ export function parseDocumentListQuery(
   }
   if (query.from !== null && query.to !== null && query.from > query.to) {
     return { ok: false, error: 'from must be on or before to' };
+  }
+  if (
+    query.minAmountMinor !== null &&
+    query.maxAmountMinor !== null &&
+    query.minAmountMinor > query.maxAmountMinor
+  ) {
+    return { ok: false, error: 'minimum amount must be at or below maximum amount' };
+  }
+  if (query.minAmountMinor !== null || query.maxAmountMinor !== null) {
+    query.currency ??= 'NOK';
   }
   return { ok: true, value: query };
 }

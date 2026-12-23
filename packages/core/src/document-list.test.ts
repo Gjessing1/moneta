@@ -76,6 +76,9 @@ describe('parseDocumentListQuery', () => {
         deleted: false,
         from: null,
         to: null,
+        minAmountMinor: null,
+        maxAmountMinor: null,
+        currency: null,
         sort: 'newest',
         limit: DEFAULT_PAGE_SIZE,
         after: null,
@@ -105,11 +108,33 @@ describe('parseDocumentListQuery', () => {
         deleted: true,
         from: null,
         to: null,
+        minAmountMinor: null,
+        maxAmountMinor: null,
+        currency: null,
         sort: 'newest',
         limit: 20,
         after: { sortKey: '2026-09-01', id: ID },
       },
     });
+  });
+
+  it('validates inclusive money bounds in one currency', () => {
+    expect(parseDocumentListQuery({ minAmountMinor: '0', maxAmountMinor: '49950' })).toMatchObject({
+      ok: true,
+      value: { minAmountMinor: 0, maxAmountMinor: 49950, currency: 'NOK' },
+    });
+    expect(parseDocumentListQuery({ maxAmountMinor: '-50', currency: 'eur' })).toMatchObject({
+      ok: true,
+      value: { maxAmountMinor: -50, currency: 'EUR' },
+    });
+    for (const values of [
+      { minAmountMinor: '1.5' },
+      { maxAmountMinor: '9007199254740992' },
+      { minAmountMinor: '200', maxAmountMinor: '100' },
+      { minAmountMinor: '100', currency: 'kr' },
+    ]) {
+      expect(parseDocumentListQuery(values)).toMatchObject({ ok: false });
+    }
   });
 
   it('refuses bad values and unknown parameters', () => {

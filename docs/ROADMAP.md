@@ -43,8 +43,6 @@ on both surfaces from the start. See [ANDROID.md](ANDROID.md).
 - [ ] Expand search: the existing box finds merchant, what was bought and notes. Add amounts
       ("499", "499,50"), dates ("mars 2026") and document text (the PDF text layer, maily's body
       text, OCR text once section 5 lands). Move lookup to SQLite FTS5; results arrive while typing.
-- [ ] Filters: kind, source, shop, date range and amount range, as chips above the search box.
-      Filters are stored in the URL, so a filtered view can be bookmarked or shared to the app.
 - [~] Shops view: counts and exact merchant filters work. Left: show the latest document date for
       every merchant.
 - [~] Tags/categories: editable free-form tags, counts and exact filters work. Left: suggest tags

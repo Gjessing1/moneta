@@ -443,6 +443,60 @@ describe('GET /api/documents', () => {
     expect(await ids('?deleted=true')).toEqual(['3']);
   });
 
+  it('combines text and archive filters with inclusive amount bounds across pages', async () => {
+    const { app, db } = await setup();
+    const match = {
+      merchant: 'Kjøkken & Co',
+      purchasedItem: 'Coffee grinder',
+      kind: 'receipt' as const,
+      source: 'upload' as const,
+      issuedOn: '2026-09-02',
+      amountMinor: 49950,
+      currency: 'NOK',
+    };
+    const samples: Partial<ArchiveDocument>[] = [
+      { amountMinor: 0 },
+      { issuedOn: null, capturedAt: '2026-09-03T13:00:00.000Z' },
+      { currency: 'EUR' },
+      { amountMinor: 49951 },
+      { amountMinor: null },
+      { source: 'camera' },
+      { kind: 'invoice' },
+      { merchant: 'Another shop' },
+      { purchasedItem: 'Kettle' },
+      { issuedOn: '2026-09-04' },
+      { deletedAt: '2026-09-05T08:00:00.000Z' },
+    ];
+    for (const [index, override] of samples.entries()) {
+      insertDocument(
+        db,
+        stored({
+          ...match,
+          ...override,
+          id: `${ID.slice(0, -2)}${String(index).padStart(2, '0')}`,
+        }),
+      );
+    }
+    const query = new URLSearchParams({
+      q: 'grinder',
+      kind: 'receipt',
+      source: 'upload',
+      shop: match.merchant,
+      from: '2026-09-02',
+      to: '2026-09-03',
+      minAmountMinor: '0',
+      maxAmountMinor: '49950',
+      limit: '1',
+    });
+    const first = (await app.inject(`/api/documents?${query}`)).json<DocumentPage>();
+    expect(first.items.map((item) => item.amountMinor)).toEqual([49950]);
+    expect(first.nextCursor).not.toBeNull();
+    query.set('after', first.nextCursor!);
+    const next = (await app.inject(`/api/documents?${query}`)).json<DocumentPage>();
+    expect(next.items.map((item) => item.amountMinor)).toEqual([0]);
+    expect(next.nextCursor).toBeNull();
+  });
+
   it('pages recently deleted by deletion time', async () => {
     const { app, db } = await setup();
     const first = `${ID.slice(0, -1)}1`;

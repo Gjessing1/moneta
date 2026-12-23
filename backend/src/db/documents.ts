@@ -211,6 +211,18 @@ export function listDocuments(db: Db, query: DocumentListQuery): DocumentPage {
     conditions.push(`substr(${sortExpression}, 1, 10) <= @to`);
     params.to = query.to;
   }
+  if (query.currency !== null) {
+    conditions.push('currency = @currency');
+    params.currency = query.currency;
+  }
+  if (query.minAmountMinor !== null) {
+    conditions.push('amount_minor >= @minAmountMinor');
+    params.minAmountMinor = query.minAmountMinor;
+  }
+  if (query.maxAmountMinor !== null) {
+    conditions.push('amount_minor <= @maxAmountMinor');
+    params.maxAmountMinor = query.maxAmountMinor;
+  }
   if (query.shop !== null) {
     conditions.push('merchant = @shop COLLATE NOCASE');
     params.shop = query.shop;

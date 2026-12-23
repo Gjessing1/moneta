@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react';
 import { DOCUMENT_KINDS, DOCUMENT_SOURCES } from '@moneta/core/document';
+import { SOURCE_LABELS } from '@moneta/core/archive-list';
 import { formatMonth } from '@moneta/core/format';
 import type { RecentBrowse } from '@moneta/core/routes';
 import { fetchArchiveFacets, fetchArchiveMonths, type ArchiveMonth } from '../api';
 import { navigate } from '../router';
-
-const SOURCE_LABELS: Record<string, string> = {
-  maily: 'Mail',
-  camera: 'Camera',
-  upload: 'Manual upload',
-  share: 'Share',
-};
 
 export function RecentBrowseControls({ browse = {} }: { browse?: RecentBrowse }) {
   const [shops, setShops] = useState<string[]>([]);
@@ -166,7 +160,7 @@ export function RecentBrowseControls({ browse = {} }: { browse?: RecentBrowse })
             <option value="">All sources</option>
             {DOCUMENT_SOURCES.map((source) => (
               <option key={source} value={source}>
-                {SOURCE_LABELS[source] ?? source}
+                {SOURCE_LABELS[source]}
               </option>
             ))}
           </select>

@@ -13,6 +13,7 @@ import android.text.InputType;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.widget.EditText;
+import android.widget.Toast;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 
 public class MainActivity extends BridgeActivity {
+    private static final String SEARCH_URL_STATE = "search_url";
     private static final Pattern UTF8_FILENAME = Pattern.compile("filename\\*=UTF-8''([^;]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern QUOTED_FILENAME = Pattern.compile("filename=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE);
     private boolean setupDialogVisible;
@@ -41,6 +43,13 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         captureInbox = new CaptureInbox(this);
         String serverUrl = MonetaPreferences.getServerUrl(this);
+        Intent launch = getIntent();
+        String startPath = null;
+        if (savedInstanceState != null) {
+            startPath = searchPath(serverUrl, savedInstanceState.getString(SEARCH_URL_STATE));
+        } else if (isSharedText(launch)) {
+            startPath = searchPath(serverUrl, launch.getCharSequenceExtra(Intent.EXTRA_TEXT));
+        }
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         CapConfig.Builder builder = new CapConfig.Builder(this)
             .setAppendedUserAgentString("MonetaAndroid/1")
@@ -49,6 +58,7 @@ public class MainActivity extends BridgeActivity {
             .setResolveServiceWorkerRequests(false)
             .setInitialFocus(true);
         if (serverUrl != null) builder.setServerUrl(serverUrl);
+        if (startPath != null) builder.setStartPath(startPath);
         config = builder.create();
         registerPlugin(MonetaNativePlugin.class);
         super.onCreate(savedInstanceState);
@@ -66,7 +76,7 @@ public class MainActivity extends BridgeActivity {
                 WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER
             );
         }
-        if (savedInstanceState == null) handleCaptureIntent(getIntent());
+        if (savedInstanceState == null && startPath == null) handleLaunchIntent(launch);
     }
 
     @Override
@@ -74,18 +84,30 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         // BridgeActivity calls this with the initial Intent during super.onCreate().
         // Handle that delivery once after the capture launchers have been registered.
-        if (captureShortcut != null) handleCaptureIntent(intent);
+        if (captureShortcut != null) handleLaunchIntent(intent);
     }
 
     @Override
     public void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         captureShortcut.save(state);
+        if (bridge != null) {
+            String serverUrl = MonetaPreferences.getServerUrl(this);
+            String path = searchPath(serverUrl, bridge.getWebView().getUrl());
+            if (path != null) state.putString(SEARCH_URL_STATE, serverUrl + path);
+        }
     }
 
-    private void handleCaptureIntent(Intent intent) {
+    private void handleLaunchIntent(Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
+        if (isSharedText(intent)) {
+            String serverUrl = MonetaPreferences.getServerUrl(this);
+            String path = searchPath(serverUrl, intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+            if (bridge != null && path != null) bridge.getWebView().loadUrl(serverUrl + path);
+            else Toast.makeText(this, R.string.share_search_link, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (CaptureShortcut.ACTION.equals(action)) {
             captureShortcut.open();
             return;
@@ -108,6 +130,21 @@ public class MainActivity extends BridgeActivity {
             if (uri != null) uris.add(uri);
         }
         captureInbox.share(new ArrayList<>(uris), this::notifyCaptureReady);
+    }
+
+    private static boolean isSharedText(Intent intent) {
+        return intent != null && Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType());
+    }
+
+    private static String searchPath(String serverUrl, CharSequence text) {
+        if (serverUrl == null || text == null) return null;
+        Uri shared = Uri.parse(text.toString().trim());
+        String path = shared.getEncodedPath();
+        if (!MonetaNavigation.sameOrigin(shared, Uri.parse(serverUrl)) ||
+            !("/search".equals(path) || "/search/".equals(path))) return null;
+        // Only the search parameters come from the share intent.
+        String query = shared.getEncodedQuery();
+        return query == null ? "/search" : "/search?" + query;
     }
 
     private void notifyCaptureReady() {

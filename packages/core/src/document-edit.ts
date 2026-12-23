@@ -17,17 +17,11 @@ export interface DocumentEditValues {
 }
 
 export function valuesFromDocument(doc: ArchiveDocument): DocumentEditValues {
-  let amount = '';
-  if (doc.amountMinor !== null) {
-    const sign = doc.amountMinor < 0 ? '-' : '';
-    const absolute = Math.abs(doc.amountMinor);
-    amount = `${sign}${Math.floor(absolute / 100)},${String(absolute % 100).padStart(2, '0')}`;
-  }
   return {
     kind: doc.kind,
     merchant: doc.merchant ?? '',
     purchasedItem: doc.purchasedItem ?? '',
-    amount,
+    amount: formatAmountInput(doc.amountMinor),
     currency: doc.currency ?? 'NOK',
     issuedOn: doc.issuedOn ?? '',
     dueOn: doc.dueOn ?? '',
@@ -36,6 +30,13 @@ export function valuesFromDocument(doc: ArchiveDocument): DocumentEditValues {
     iban: doc.iban ?? '',
     notes: doc.notes,
   };
+}
+
+export function formatAmountInput(amountMinor: number | null): string {
+  if (amountMinor === null) return '';
+  const sign = amountMinor < 0 ? '-' : '';
+  const absolute = Math.abs(amountMinor);
+  return `${sign}${Math.floor(absolute / 100)},${String(absolute % 100).padStart(2, '0')}`;
 }
 
 export function patchFromValues(values: DocumentEditValues): ParseResult<DocumentPatch> {

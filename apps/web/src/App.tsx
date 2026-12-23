@@ -114,7 +114,7 @@ function renderScreen(
         />
       );
     case 'search':
-      return <SearchScreen query={route.query} />;
+      return <SearchScreen route={route} />;
     case 'capture':
       return <CaptureScreen nativeCapture={capture} />;
     case 'banking':

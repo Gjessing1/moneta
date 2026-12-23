@@ -11,7 +11,7 @@
 }
 
 .frame--search .frame__main {
-  padding-bottom: calc(var(--dock-height) + var(--safe-bottom) + 24px);
+  padding-bottom: calc(var(--dock-height) + var(--touch) + var(--safe-bottom) + 32px);
 }
 
 .frame--detail .frame__main {
@@ -130,8 +130,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 10px calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom))
     calc(16px + var(--safe-left));
@@ -183,6 +183,7 @@
   }
 
   .frame__main,
+  .frame--search .frame__main,
   .frame--detail .frame__main {
     padding: 0 32px 48px;
   }

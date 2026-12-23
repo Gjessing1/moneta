@@ -32,6 +32,13 @@ export const SOURCE_PHRASES: Record<DocumentSource, string> = {
   share: 'shared',
 };
 
+export const SOURCE_LABELS: Record<DocumentSource, string> = {
+  maily: 'Mail',
+  camera: 'Camera',
+  upload: 'Manual upload',
+  share: 'Share',
+};
+
 // The day the document belongs to: the date printed on it when known,
 // otherwise the local day it was captured. Matches the list's sort order
 // (documentSortKey), apart from captures near midnight UTC.

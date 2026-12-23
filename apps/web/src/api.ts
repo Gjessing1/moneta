@@ -1,7 +1,7 @@
 import type { Charge, ChargeKey, ReceiptLink } from '@moneta/core/receipt-links';
 import type { DocumentDetail } from '@moneta/core/document';
 import type { DocumentPatch } from '@moneta/core/document-patch';
-import type { DocumentPage } from '@moneta/core/document-list';
+import type { DocumentPage, SearchFilters } from '@moneta/core/document-list';
 import type { DocumentKind, DocumentSource } from '@moneta/core/document';
 import type { UploadSource } from '@moneta/core/document-upload';
 
@@ -35,16 +35,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function fetchDocumentPage(
   after: string | null,
   q: string | null = null,
-  filters: {
-    shop?: string;
+  filters: SearchFilters & {
     tag?: string;
     starred?: boolean;
     bills?: boolean;
     deleted?: boolean;
-    kind?: DocumentKind;
-    source?: DocumentSource;
-    from?: string;
-    to?: string;
     sort?: 'oldest';
   } = {},
 ): Promise<DocumentPage> {
@@ -64,6 +59,11 @@ export function fetchDocumentPage(
   if (filters.source) params.set('source', filters.source);
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', filters.to);
+  if (filters.minAmountMinor !== undefined)
+    params.set('minAmountMinor', String(filters.minAmountMinor));
+  if (filters.maxAmountMinor !== undefined)
+    params.set('maxAmountMinor', String(filters.maxAmountMinor));
+  if (filters.currency) params.set('currency', filters.currency);
   if (filters.sort) params.set('sort', filters.sort);
   const suffix = params.size > 0 ? `?${params}` : '';
   return request<DocumentPage>(`/api/documents${suffix}`);
