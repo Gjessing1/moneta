@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { Transaction } from '@moneta/banking/banking';
+import { accountNamesOf, type Overview, type Transaction } from '@moneta/banking/banking';
 import type { ArchiveDocument } from '@moneta/core/document';
 import { formatAmount, formatDayLong } from '@moneta/core/format';
 import { isCharge, type Charge, type ChargeKey } from '@moneta/core/receipt-links';
 import { describeError, fetchDocument } from '../api';
 import { Link } from '../router';
+import { ChargeDetails } from './ChargeDetails';
 import { ReceiptPicker } from './ReceiptPicker';
+import { SimilarTransactions } from './SimilarTransactions';
 import { accountRoute } from './route';
 import { useReceiptLinks } from './useReceiptLinks';
 import { findCachedTransaction, useTransactions } from './useTransactions';
@@ -24,10 +26,12 @@ function chargeFrom(transaction: Transaction): Charge | null {
 
 export function ChargeScreen({
   chargeKey,
+  overview,
   receipt,
   reloadToken,
 }: {
   chargeKey: ChargeKey;
+  overview: Overview | null;
   receipt: string;
   reloadToken: number;
 }) {
@@ -87,6 +91,8 @@ export function ChargeScreen({
     );
   }
   const linked = new Set(links.map((link) => link.documentId));
+  const accountNames = overview ? accountNamesOf(overview) : undefined;
+  const description = transaction?.description ?? charge.description;
 
   return (
     <>
@@ -99,7 +105,18 @@ export function ChargeScreen({
           View account
         </Link>
       </section>
-      <section className="sheet charge-links" aria-labelledby="linked-documents-title">
+      {description.trim() !== '' && (
+        <SimilarTransactions
+          source={{ id: transactionId, accountKey, description }}
+          accountNames={accountNames}
+          receipt={receipt}
+          reloadToken={reloadToken}
+        />
+      )}
+      {transaction && (
+        <ChargeDetails transaction={transaction} accountName={accountNames?.get(accountKey)} />
+      )}
+      <section className="sheet charge-panel" aria-labelledby="linked-documents-title">
         <h2 id="linked-documents-title" className="page-title">
           Linked documents
         </h2>

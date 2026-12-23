@@ -3,6 +3,7 @@ import type { Transaction } from './banking.js';
 import {
   categoryCounts,
   filterTransactions,
+  findSimilarTransactions,
   groupByMonth,
   isFiltered,
   NO_FILTER,
@@ -21,6 +22,7 @@ function tx(id: string, date: string, amount: number, overrides: Partial<Transac
     currency: 'NOK',
     booked: true,
     category: null,
+    recurring: false,
     ...overrides,
   } satisfies Transaction;
 }
@@ -37,6 +39,20 @@ const LIST: Transaction[] = [
 function ids(list: Transaction[]): string[] {
   return list.map((t) => t.id);
 }
+
+describe('findSimilarTransactions', () => {
+  it('finds description variants across accounts and omits only the selected transaction', () => {
+    const source = tx('1', '2026-12-18', -899, { description: 'VIKEN FIBER AS' });
+    const all = [
+      source,
+      tx('2', '2026-11-18', -849, { description: 'Viken-Fiber, faktura 45512' }),
+      tx('1', '2026-10-18', 99, { accountKey: 'card', description: 'Viken fiber AS 4215' }),
+      tx('3', '2026-09-18', -899, { description: 'VIKEN ENERGI AS' }),
+      tx('4', '2026-09-18', -899, { description: 'An invoice', typeText: 'Viken Fiber' }),
+    ];
+    expect(findSimilarTransactions(all, source)).toEqual(all.slice(1, 3));
+  });
+});
 
 describe('filterTransactions', () => {
   it('passes everything with no filter', () => {

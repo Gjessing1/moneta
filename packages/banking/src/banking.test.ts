@@ -198,10 +198,58 @@ describe('parseTransactions', () => {
         booked: false,
         category: null,
         recurring: false,
+        details: {
+          accountName: '',
+          bankDescription: 'VISA 1234 REMA 1000 OSLO',
+          interestDate: null,
+          counterpartyName: '',
+          counterpartyAccount: '',
+          kid: '',
+          message: '',
+          reference: '',
+          originalAmount: null,
+        },
       },
       expect.objectContaining({ id: 't0', date: '2026-11-17', category: 'Groceries' }),
       expect.objectContaining({ id: 't2', description: 'Lønn', booked: true }),
     ]);
+  });
+
+  it('keeps bank payment details and distinguishes account and original currency', () => {
+    const [transaction] = parseTransactions({
+      transactions: [
+        {
+          transaction: {
+            date: Date.parse('2026-12-17T23:00:00Z'),
+            interestDate: Date.parse('2026-12-18T23:00:00Z'),
+            accountCurrency: 'NOK',
+            amount: -899,
+            currencyCode: 'EUR',
+            currencyAmount: -75,
+            accountName: 'Bills',
+            remoteAccountName: 'Example Fiber AS',
+            remoteAccountNumber: '00000000000',
+            kid: '001234',
+            kidOrMessage: '001234',
+            melding: 'December invoice',
+          },
+        },
+      ],
+    });
+    expect(transaction).toMatchObject({
+      amount: -899,
+      currency: 'NOK',
+      details: {
+        accountName: 'Bills',
+        interestDate: '2026-12-19',
+        counterpartyName: 'Example Fiber AS',
+        counterpartyAccount: '00000000000',
+        kid: '001234',
+        reference: '',
+        message: 'December invoice',
+        originalAmount: { amount: -75, currency: 'EUR' },
+      },
+    });
   });
 });
 

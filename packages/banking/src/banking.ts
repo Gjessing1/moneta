@@ -31,6 +31,18 @@ export interface SavingsDetails {
   accruedInterest: number | null;
 }
 
+export interface TransactionDetails {
+  accountName: string;
+  bankDescription: string;
+  interestDate: string | null;
+  counterpartyName: string;
+  counterpartyAccount: string;
+  kid: string;
+  message: string;
+  reference: string;
+  originalAmount: { amount: number; currency: string } | null;
+}
+
 export interface Transaction {
   id: string;
   accountKey: string;
@@ -50,6 +62,7 @@ export interface Transaction {
   // The bank's subscription/recurring flag (classified list only). It marks some payments
   // in a series, not all of them; findSubscriptions works out the rest.
   recurring: boolean;
+  details?: TransactionDetails;
 }
 
 export interface AccountGroup {
@@ -85,6 +98,16 @@ export function countAccounts(overview: Overview): number {
     count += group.accounts.length;
   }
   return count;
+}
+
+export function accountNamesOf(overview: Overview): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const group of overview.groups) {
+    for (const account of group.accounts) {
+      names.set(account.key, account.name);
+    }
+  }
+  return names;
 }
 
 const BANK_TIME_ZONE = 'Europe/Oslo';
@@ -291,6 +314,29 @@ function transactionFields(record: Fields): Fields {
   return 'transaction' in record ? fieldsOf(record.transaction) : record;
 }
 
+function transactionDetails(fields: Fields, currency: string): TransactionDetails {
+  const kid = text(fields, 'kid').trim();
+  const message = text(fields, 'melding').trim();
+  const reference = text(fields, 'kidOrMessage').trim();
+  const interestDate = optionalAmount(fields, 'interestDate');
+  const originalCurrency = text(fields, 'currencyCode');
+  const originalAmount = optionalAmount(fields, 'currencyAmount');
+  return {
+    accountName: text(fields, 'accountName').trim(),
+    bankDescription: text(fields, 'description').trim(),
+    interestDate: interestDate !== null && interestDate > 0 ? bankDate(interestDate) : null,
+    counterpartyName: text(fields, 'remoteAccountName').trim(),
+    counterpartyAccount: text(fields, 'remoteAccountNumber').trim(),
+    kid,
+    message: message === kid ? '' : message,
+    reference: reference === kid || reference === message ? '' : reference,
+    originalAmount:
+      originalCurrency !== '' && originalCurrency !== currency && originalAmount !== null
+        ? { amount: originalAmount, currency: originalCurrency }
+        : null,
+  };
+}
+
 // Takes both /transactions and /transactions/classified. The classified list wraps each
 // transaction as { transaction, categories, subscription, recurring }, with the same
 // fields inside (MCC included), in the same order.
@@ -307,6 +353,8 @@ export function parseTransactions(body: unknown): Transaction[] {
     }
     const stableId = text(fields, 'nonUniqueId');
     const idIsStable = stableId !== '' && !shared.has(stableIdKey(fields));
+    // For foreign purchases the bank reports `amount` in the account's currency.
+    const currency = text(fields, 'accountCurrency') || text(fields, 'currencyCode') || 'NOK';
     transactions.push({
       id: idIsStable ? stableId : text(fields, 'id') || stableId,
       ...(!idIsStable && { idIsTemporary: true }),
@@ -315,10 +363,11 @@ export function parseTransactions(body: unknown): Transaction[] {
       description: text(fields, 'cleanedDescription') || text(fields, 'description'),
       typeText: text(fields, 'typeText'),
       amount: amount(fields, 'amount'),
-      currency: text(fields, 'currencyCode') || 'NOK',
+      currency,
       booked: !PENDING_STATUSES.has(text(fields, 'bookingStatus')),
       category: categoryForBank(bankCategory) ?? categoryForMcc(fields.mcc),
       recurring: record.subscription === true || record.recurring === true,
+      details: transactionDetails(fields, currency),
     });
   }
   transactions.sort(newestFirst);

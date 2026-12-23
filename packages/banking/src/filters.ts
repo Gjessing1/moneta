@@ -3,7 +3,8 @@
 // the web app can run it on every keystroke without asking the bank again.
 import { groupByDay, sumAmounts, type Transaction, type TransactionDay } from './banking.js';
 import type { Category } from './categories.js';
-import { matchesTerms, parseQuery, preferExact } from './search.js';
+import { fold, matchesTerms, parseQuery, preferExact } from './search.js';
+import { merchantKey } from './subscriptions.js';
 
 export type Direction = 'all' | 'out' | 'in';
 
@@ -23,6 +24,29 @@ export const NO_FILTER: TransactionFilter = {
   period: 'all',
   category: null,
 };
+
+export function findSimilarTransactions(
+  transactions: Transaction[],
+  source: Pick<Transaction, 'accountKey' | 'id' | 'description'>,
+): Transaction[] {
+  const description = fold(source.description.trim());
+  if (description === '') return [];
+  const key = merchantKey(description);
+  return transactions.filter(function similar(transaction) {
+    if (transaction.accountKey === source.accountKey && transaction.id === source.id) return false;
+
+    const candidate = fold(transaction.description.trim());
+    if (candidate === description) return true;
+    const candidateKey = merchantKey(candidate);
+    // A single merchant word may be followed by a branch or payment label on another row.
+    return (
+      key !== '' &&
+      (candidateKey === key ||
+        (key.length >= 4 && candidateKey.startsWith(key + ' ')) ||
+        (candidateKey.length >= 4 && key.startsWith(candidateKey + ' ')))
+    );
+  });
+}
 
 export interface Summary {
   count: number;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from '../router';
 import { searchRoute } from './route';
-import { bankDate, type Overview } from '@moneta/banking/banking';
+import { accountNamesOf, bankDate, type Overview } from '@moneta/banking/banking';
 import {
   categoryCounts,
   filterTransactions,
@@ -29,16 +29,6 @@ interface Props {
 const PAGE_SIZE = 200;
 
 const EXAMPLES = ['spotify', '>1000', '100-250', 'nov 2025', '1.10-31.10'];
-
-function accountNamesOf(overview: Overview): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const group of overview.groups) {
-    for (const account of group.accounts) {
-      names.set(account.key, account.name);
-    }
-  }
-  return names;
-}
 
 export function SearchView({ filter, receipt, overview, reloadToken, onFilterChange }: Props) {
   const { transactions, loading, error } = useTransactions('/api/transactions', reloadToken);

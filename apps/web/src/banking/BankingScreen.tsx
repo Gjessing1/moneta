@@ -129,6 +129,7 @@ export default function BankingScreen({ bankingRoute }: { bankingRoute: BankingR
       <ChargeScreen
         key={JSON.stringify([route.charge, route.receipt])}
         chargeKey={route.charge}
+        overview={overview}
         receipt={route.receipt}
         reloadToken={reloadToken}
       />

@@ -22,13 +22,30 @@
     z-index: 8;
   }
 
-  .charge-links {
+  .charge-panel {
     padding: 16px;
     margin: 16px 0;
   }
 
-  .charge-links h2 {
+  .charge-panel h2 {
     margin-bottom: 12px;
+  }
+
+  .charge-details .breakdown {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .charge-details dd {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  .charge-similar > summary {
+    min-height: 44px;
+    padding-block: 10px;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .charge-picker {
