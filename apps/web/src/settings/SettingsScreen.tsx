@@ -2,6 +2,7 @@ import { THEME_PREFERENCES, type ThemePreference } from '@moneta/core/theme';
 import { useHealth } from './useHealth';
 import { Link } from '../router';
 import { useMailyImport } from './useMailyImport';
+import { AppUpdateSection } from './AppUpdateSection';
 
 const THEME_LABELS: Record<ThemePreference, string> = {
   system: 'System',
@@ -86,6 +87,8 @@ export function SettingsScreen({
           )}
         </dl>
       </section>
+
+      <AppUpdateSection />
 
       <section className="settings-section" aria-labelledby="about-heading">
         <h2 id="about-heading" className="section-title">

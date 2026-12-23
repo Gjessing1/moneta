@@ -1,5 +1,6 @@
 package io.gjessing.moneta;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -8,6 +9,7 @@ import android.view.Window;
 import android.net.Uri;
 import android.webkit.CookieManager;
 import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -19,6 +21,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -26,11 +31,101 @@ import org.json.JSONObject;
 public class MonetaNativePlugin extends Plugin {
     private MonetaNavigation navigation;
     private Integer systemBarsColor;
+    private final ExecutorService updateThread = Executors.newSingleThreadExecutor();
+    // Static: a recreated activity gets a new plugin while the old one's download still runs.
+    private static final AtomicBoolean updating = new AtomicBoolean(false);
+    private AppUpdater updater;
 
     @Override
     public void load() {
         String serverUrl = MonetaPreferences.getServerUrl(getContext());
         if (serverUrl != null) navigation = new MonetaNavigation(serverUrl);
+        updater = new AppUpdater(getContext());
+    }
+
+    @PluginMethod
+    public void getInfo(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("versionCode", BuildConfig.VERSION_CODE);
+        result.put("versionName", BuildConfig.VERSION_NAME);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void updatePermission(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("canInstall", updater.canInstall());
+        call.resolve(result);
+    }
+
+    /** Polled by the page while an update downloads and installs. */
+    @PluginMethod
+    public void updateStatus(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("copied", AppUpdater.copiedBytes());
+        result.put("total", AppUpdater.totalBytes());
+        result.put("result", AppUpdater.installResult());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openInstallSettings(PluginCall call) {
+        try {
+            getActivity().startActivity(updater.installPermissionSettings());
+            call.resolve();
+        } catch (ActivityNotFoundException error) {
+            call.reject("This device has no install permission screen", "installer");
+        }
+    }
+
+    /**
+     * Downloads the published APK with the WebView's session cookie (so it works behind SSO),
+     * verifies its size and SHA-256 and hands it to the package installer. Resolves once Android
+     * has it; the page then polls updateStatus for the system installer's answer. Rejects
+     * with code permission, download, verification, installer or busy.
+     */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String raw = call.getString("url");
+        String sha256 = call.getString("sha256");
+        long bytes = call.getData().optLong("bytes", -1);
+        if (!isOwnServer(raw)) {
+            call.reject("Updates download only from the connected Moneta server", "download");
+            return;
+        }
+        if (!AppUpdater.isValidSha256(sha256) || bytes <= 0 || bytes > AppUpdater.MAX_APK_BYTES) {
+            call.reject("The release manifest is invalid", "verification");
+            return;
+        }
+        if (!updater.canInstall()) {
+            call.reject("Installing apps isn't allowed yet", "permission");
+            return;
+        }
+        if (!updating.compareAndSet(false, true)) {
+            call.reject("An update is already running", "busy");
+            return;
+        }
+        String cookie = CookieManager.getInstance().getCookie(raw);
+        updateThread.execute(() -> {
+            try {
+                updater.downloadAndInstall(raw, sha256, bytes, cookie);
+                call.resolve();
+            } catch (AppUpdater.UpdateException error) {
+                call.reject(error.getMessage(), error.code);
+            } finally {
+                updating.set(false);
+            }
+        });
+    }
+
+    private boolean isOwnServer(String raw) {
+        String serverUrl = MonetaPreferences.getServerUrl(getContext());
+        if (raw == null || serverUrl == null) return false;
+        Uri url = Uri.parse(raw);
+        Uri server = Uri.parse(serverUrl);
+        return server.getScheme().equalsIgnoreCase(url.getScheme()) &&
+            server.getHost().equalsIgnoreCase(url.getHost()) &&
+            effectivePort(server) == effectivePort(url);
     }
 
     @Override

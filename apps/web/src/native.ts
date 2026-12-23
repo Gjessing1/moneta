@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import type { UpdaterShell } from './app-updater';
 
 interface NativeFile {
   url: string;
@@ -6,13 +7,32 @@ interface NativeFile {
   type: string;
 }
 
-interface MonetaNative {
+interface MonetaNative extends UpdaterShell {
+  getInfo(): Promise<{ versionCode: number; versionName: string }>;
   shareFiles(options: { files: NativeFile[] }): Promise<void>;
   openMaily(options: { url: string }): Promise<void>;
   setSystemBarsColor(options: { color: string }): Promise<void>;
 }
 
 const native = registerPlugin<MonetaNative>('MonetaNative');
+
+interface PluginHeader {
+  name: string;
+  methods: { name: string }[];
+}
+
+// The registered plugin is a proxy that answers every method name, so only the headers the APK
+// injects tell whether it really has a method.
+export function hasNativeMethod(method: string): boolean {
+  const { PluginHeaders } = Capacitor as { PluginHeaders?: PluginHeader[] };
+  const header = PluginHeaders?.find((candidate) => candidate.name === 'MonetaNative');
+  return header !== undefined && header.methods.some((candidate) => candidate.name === method);
+}
+
+/** The shell's in-app installer, or null in a browser and on APKs that predate it. */
+export function nativeInstaller(): MonetaNative | null {
+  return hasNativeMethod('getInfo') && hasNativeMethod('installUpdate') ? native : null;
+}
 
 export function isAndroidShell(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';

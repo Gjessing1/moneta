@@ -4,6 +4,7 @@ import type { ThemePreference } from '@moneta/core/theme';
 import { ArchiveScreen } from './archive/ArchiveScreen';
 import { CaptureScreen } from './capture/CaptureScreen';
 import { DocumentScreen } from './document/DocumentScreen';
+import { AppUpdateBanner } from './frame/AppUpdateBanner';
 import { AppNav } from './frame/AppNav';
 import { EmptyState } from './frame/EmptyState';
 import { Link, useRoute } from './router';
@@ -73,6 +74,7 @@ export function App() {
     <div className={frameClass}>
       <AppNav section={sectionOf(route)} />
       <main className="frame__main">
+        <AppUpdateBanner hidden={route.name === 'settings'} />
         {renderScreen(route, themePreference, setThemePreference, deleted)}
       </main>
       {undo !== null && (

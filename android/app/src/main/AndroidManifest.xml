@@ -26,6 +26,11 @@
 
         </activity>
 
+        <!-- The package installer's answer to an update; only AppUpdater's PendingIntent reaches it. -->
+        <receiver
+            android:name=".AppUpdateReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -50,4 +55,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
+    <!-- In-app updates: the shell installs the APK its own server publishes. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

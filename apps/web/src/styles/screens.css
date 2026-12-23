@@ -473,3 +473,29 @@
     bottom: 20px;
   }
 }
+
+/* ---- Android app update (Settings section and the frame banner) ---- */
+
+.app-update {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-update--banner {
+  flex-flow: row wrap;
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-list);
+  background: var(--surface);
+}
+
+.app-update--banner .note {
+  flex-basis: 100%;
+}
+
+.app-update__progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
