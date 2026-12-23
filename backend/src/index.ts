@@ -8,7 +8,7 @@ const config = loadConfig();
 // A6: the database lives in the data dir, so it survives redeploys.
 const db = openDatabase(join(config.dataDir, 'moneta.sqlite'));
 const migration = migrate(db);
-const app = await buildApp(config, db);
+const app = await buildApp(config, db, { jobs: true });
 scheduleMailyImport(app, db, config);
 
 if (migration.from > migration.known) {

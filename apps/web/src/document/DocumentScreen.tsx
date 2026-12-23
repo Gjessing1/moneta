@@ -5,6 +5,7 @@ import { deleteDocument, describeError, fileUrl, restoreDocument, saveDocument }
 import { EmptyState } from '../frame/EmptyState';
 import { BackIcon } from '../icons';
 import { BackLink, Link, navigate } from '../router';
+import { DocumentCharges } from './DocumentCharges';
 import { DocumentActions } from './DocumentActions';
 import { DocumentEditForm } from './DocumentEditForm';
 import { DocumentFacts } from './DocumentFacts';
@@ -269,6 +270,7 @@ function DocumentBody({
           )}
         </section>
       )}
+      {!viewer && !editing && doc.deletedAt === null && <DocumentCharges document={doc} />}
       <section className="document__original" aria-label="Original">
         <h2 className="document__section-title">Original</h2>
         {files.length > 0 ? (

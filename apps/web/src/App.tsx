@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { sectionOf, type Route } from '@moneta/core/routes';
 import type { ThemePreference } from '@moneta/core/theme';
 import { ArchiveScreen } from './archive/ArchiveScreen';
@@ -13,6 +13,8 @@ import { RecentlyDeletedScreen } from './settings/RecentlyDeletedScreen';
 import { useThemePreference } from './theme';
 import { restoreDocument, describeError } from './api';
 import { archiveChanged } from './archive/useArchiveList';
+
+const BankingScreen = lazy(() => import('./banking/BankingScreen'));
 
 export function App() {
   const route = useRoute();
@@ -107,6 +109,12 @@ function renderScreen(
       return <SearchScreen query={route.query} />;
     case 'capture':
       return <CaptureScreen />;
+    case 'banking':
+      return (
+        <Suspense fallback={<p className="screen note">Loading banking…</p>}>
+          <BankingScreen bankingRoute={route} />
+        </Suspense>
+      );
     case 'settings':
       return (
         <SettingsScreen themePreference={themePreference} onThemeChange={setThemePreference} />
@@ -151,6 +159,8 @@ function titleOf(route: Route): string {
       return 'Search';
     case 'capture':
       return 'Capture';
+    case 'banking':
+      return 'Banking';
     case 'settings':
       return 'Settings';
     case 'recentlyDeleted':

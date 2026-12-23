@@ -91,4 +91,15 @@ export const MIGRATIONS: readonly string[] = [
     original TEXT PRIMARY KEY COLLATE NOCASE,
     display_name TEXT NOT NULL
   ) STRICT;`,
+  `CREATE TABLE receipt_links (
+    document_id TEXT NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    account_key TEXT NOT NULL,
+    transaction_id TEXT NOT NULL,
+    description TEXT NOT NULL,
+    date TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL CHECK (amount_minor < 0),
+    currency TEXT NOT NULL,
+    PRIMARY KEY (document_id, account_key, transaction_id)
+  ) STRICT;
+  CREATE INDEX receipt_links_charge ON receipt_links (account_key, transaction_id);`,
 ];

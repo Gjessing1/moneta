@@ -579,3 +579,20 @@
     height: 44px;
   }
 }
+
+.document__charges {
+  margin: 20px 0;
+}
+
+.receipt-links {
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-links li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  align-items: baseline;
+}

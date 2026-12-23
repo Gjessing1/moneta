@@ -24,7 +24,16 @@ export interface RecentBrowse {
   to?: string;
 }
 
+export const BANKING_PATH = '/banking';
+
+export interface BankingRoute {
+  name: 'banking';
+  path: string;
+  search: string;
+}
+
 export type Route =
+  | BankingRoute
   | { name: 'archive'; view: ArchiveView; filter?: string; browse?: RecentBrowse }
   | { name: 'search'; query: string }
   | { name: 'capture' }
@@ -37,7 +46,7 @@ export type Route =
   | { name: 'notFound'; path: string };
 
 // Top-level destinations, in navigation order.
-export type Section = 'archive' | 'capture' | 'settings';
+export type Section = 'archive' | 'capture' | 'banking' | 'settings';
 
 const ARCHIVE_VIEW_PATHS: Record<ArchiveView, string> = {
   recent: '/',
@@ -80,6 +89,9 @@ export function parseRoute(pathname: string, search: string): Route {
   if (path === '/search') {
     return { name: 'search', query: readQueryParam(search, 'q') };
   }
+  if (path === BANKING_PATH || path.startsWith(BANKING_PATH + '/')) {
+    return { name: 'banking', path, search };
+  }
   if (path === '/capture') {
     return { name: 'capture' };
   }
@@ -121,6 +133,8 @@ export function routePath(route: Route): string {
         return '/search';
       }
       return `/search?q=${encodeURIComponent(route.query)}`;
+    case 'banking':
+      return route.path + route.search;
     case 'capture':
       return '/capture';
     case 'settings':
@@ -145,6 +159,8 @@ export function sectionOf(route: Route): Section | null {
     case 'document':
     case 'original':
       return 'archive';
+    case 'banking':
+      return 'banking';
     case 'capture':
       return 'capture';
     case 'settings':

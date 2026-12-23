@@ -42,6 +42,14 @@ export function ArchiveIcon(props: IconProps) {
   );
 }
 
+export function BankingIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path d="m3 9 9-5 9 5M4 10h16M6 10v7m6-7v7m6-7v7M4 19h16" />
+    </IconFrame>
+  );
+}
+
 export function CameraIcon(props: IconProps) {
   return (
     <IconFrame {...props}>

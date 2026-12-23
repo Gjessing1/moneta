@@ -1,6 +1,8 @@
 # Moneta
 
-Receipts and invoices in one archive: collected from maily, captured with the phone camera.
+Moneta brings together your receipts, invoices, and SpareBank 1 accounts on the web and Android. Capture receipts with the camera, import invoices from maily, and link archived documents to booked charges from either side.
+
+Banking includes balances and balance history, account and transaction search, subscriptions, CSV export, and transfers between your own accounts.
 
 <table>
   <tr>
@@ -31,7 +33,8 @@ npm run gate       # format → lint → build → typecheck → test (+ docker 
 
 ## Layout
 
-- `packages/core`: shared domain types and logic
+- `packages/core`: archive and shared app types and logic
+- `packages/banking`: SpareBank 1, account, and transaction logic
 - `apps/web`: React + Vite web app
 - `backend`: Fastify API; serves the built web app in production
 
@@ -39,3 +42,5 @@ npm run gate       # format → lint → build → typecheck → test (+ docker 
 
 Pushing to `main` builds the image on Forgejo Actions, pushes it to `git.gjessing.io/gjessing1/moneta-backend`
 and redeploys it on the host. Health check: `GET /api/health`.
+
+Banking settings live in the backend environment. Keep the bank's registered OAuth callback routed to the same backend as Moneta. Set `MONETA_BANKING_URL` to the browser's full Moneta Banking URL if the callback uses a legacy hostname. The backend opens the token file and balance snapshots under `MONETA_DATA_DIR/banking`. Receipt links are stored in Moneta's SQLite database.

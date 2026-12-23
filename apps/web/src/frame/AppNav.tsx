@@ -1,16 +1,14 @@
-import type { Section } from '@moneta/core/routes';
-import { ArchiveIcon, CameraIcon, SettingsIcon } from '../icons';
+import { BANKING_PATH, type Section } from '@moneta/core/routes';
+import { ArchiveIcon, BankingIcon, CameraIcon, SettingsIcon } from '../icons';
 import { Link } from '../router';
 
-// Bottom bar on the phone, side rail on wide screens (frame.css). Capture sits
-// in the middle as the one bold control, because photographing a receipt is
+// Bottom bar on the phone, side rail on wide screens (frame.css). Capture gets the
+// bold control, because photographing a receipt is
 // the action the phone is for.
 export function AppNav({ section }: { section: Section | null }) {
   return (
     <nav className="app-nav" aria-label="Main">
-      <span className="app-nav__brand" aria-hidden="true">
-        M
-      </span>
+      <img className="app-nav__brand" src="/favicon.svg" width={32} height={32} alt="" />
       <Link
         to={{ name: 'archive', view: 'recent' }}
         className="app-nav__item"
@@ -30,6 +28,14 @@ export function AppNav({ section }: { section: Section | null }) {
           </span>
         </span>
         <span className="app-nav__label">Capture</span>
+      </Link>
+      <Link
+        to={{ name: 'banking', path: BANKING_PATH, search: '' }}
+        className="app-nav__item"
+        current={section === 'banking'}
+      >
+        <BankingIcon />
+        <span className="app-nav__label">Banking</span>
       </Link>
       <Link to={{ name: 'settings' }} className="app-nav__item" current={section === 'settings'}>
         <SettingsIcon />

@@ -1,3 +1,4 @@
+import type { Charge, ChargeKey, ReceiptLink } from '@moneta/core/receipt-links';
 import type { DocumentDetail } from '@moneta/core/document';
 import type { DocumentPatch } from '@moneta/core/document-patch';
 import type { DocumentPage } from '@moneta/core/document-list';
@@ -158,4 +159,25 @@ export function describeError(err: unknown): string {
   }
   // fetch() rejects only when the request never got an answer.
   return 'Moneta could not be reached. Check the connection and try again.';
+}
+
+export function fetchReceiptLinks(search: string): Promise<ReceiptLink[]> {
+  return request(`/api/receipt-links?${search}`);
+}
+
+export function saveReceiptLink(documentId: string, charge: Charge): Promise<{ ok: true }> {
+  return request('/api/receipt-links', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ documentId, charge }),
+  });
+}
+
+export function removeReceiptLink(documentId: string, charge: ChargeKey): Promise<{ ok: true }> {
+  const params = new URLSearchParams({
+    documentId,
+    accountKey: charge.accountKey,
+    transactionId: charge.transactionId,
+  });
+  return request(`/api/receipt-links?${params}`, { method: 'DELETE' });
 }

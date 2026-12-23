@@ -60,6 +60,10 @@
     "./zoom": {
       "types": "./dist/zoom.d.ts",
       "default": "./dist/zoom.js"
+    },
+    "./receipt-links": {
+      "types": "./dist/receipt-links.d.ts",
+      "default": "./dist/receipt-links.js"
     }
   }
 }

@@ -1,0 +1,37 @@
+{
+  "name": "@moneta/banking",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared domain types and logic. No UI frameworks, no backend imports.",
+  "exports": {
+    "./sb1": {
+      "types": "./dist/sb1.d.ts",
+      "default": "./dist/sb1.js"
+    },
+    "./banking": {
+      "types": "./dist/banking.d.ts",
+      "default": "./dist/banking.js"
+    },
+    "./filters": {
+      "types": "./dist/filters.d.ts",
+      "default": "./dist/filters.js"
+    },
+    "./categories": {
+      "types": "./dist/categories.d.ts",
+      "default": "./dist/categories.js"
+    },
+    "./transfers": {
+      "types": "./dist/transfers.d.ts",
+      "default": "./dist/transfers.js"
+    },
+    "./snapshots": {
+      "types": "./dist/snapshots.d.ts",
+      "default": "./dist/snapshots.js"
+    },
+    "./subscriptions": {
+      "types": "./dist/subscriptions.d.ts",
+      "default": "./dist/subscriptions.js"
+    }
+  }
+}
